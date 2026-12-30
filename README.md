@@ -6,7 +6,9 @@ Estou a desenvolver este projeto para aprofundar os meus conhecimentos em progra
 
 ## Como correr
 
+```
 npm install
 npm run dev
+```
 
 http://localhost:3000
