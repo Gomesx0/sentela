@@ -1,11 +1,17 @@
+// vai buscar filmes à Watchmode.
+// isto corre no servidor, por isso a chave nunca chega ao browser.
+
 const API = "https://api.watchmode.com/v1";
+
+// guardamos cada resposta durante um dia, para gastar menos créditos da api
+const UM_DIA = { next: { revalidate: 86400 } };
 
 export async function GET(pedido) {
   const genero = new URL(pedido.url).searchParams.get("genero");
   const chave = process.env.WATCHMODE_KEY;
 
-  // primeiro pedimos a lista de géneros, para saber o número do que queremos
-  const respostaGeneros = await fetch(`${API}/genres/?apiKey=${chave}`);
+  // primeiro a lista de géneros, para saber o número do que queremos
+  const respostaGeneros = await fetch(`${API}/genres/?apiKey=${chave}`, UM_DIA);
   if (!respostaGeneros.ok) {
     return Response.json({ erro: "A Watchmode não respondeu. Confirma a chave." }, { status: 500 });
   }
@@ -15,13 +21,30 @@ export async function GET(pedido) {
     return Response.json({ erro: "Esse género não existe." }, { status: 400 });
   }
 
-  // depois pedimos 5 filmes desse género
+  // depois 5 filmes desse género
   const resposta = await fetch(
-    `${API}/list-titles/?apiKey=${chave}&types=movie&genres=${encontrado.id}&sort_by=popularity_desc&limit=5`
+    `${API}/list-titles/?apiKey=${chave}&types=movie&genres=${encontrado.id}&sort_by=popularity_desc&limit=5`,
+    UM_DIA
   );
   if (!resposta.ok) {
     return Response.json({ erro: "Não consegui ir buscar os filmes." }, { status: 500 });
   }
   const dados = await resposta.json();
-  return Response.json(dados.titles);
+
+  // a lista não traz o cartaz, por isso pedimos os detalhes de cada filme
+  const filmes = await Promise.all(
+    dados.titles.map(async (filme) => {
+      const r = await fetch(`${API}/title/${filme.id}/details/?apiKey=${chave}`, UM_DIA);
+      const detalhes = r.ok ? await r.json() : {};
+
+      return {
+        id: filme.id,
+        title: filme.title,
+        year: filme.year,
+        cartaz: detalhes.posterMedium || detalhes.poster,
+      };
+    })
+  );
+
+  return Response.json(filmes);
 }
