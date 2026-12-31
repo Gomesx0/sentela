@@ -3,7 +3,7 @@
 
 const API = "https://api.watchmode.com/v1";
 
-// guardamos cada resposta durante um dia, para gastar menos créditos da api
+// guardamos cada resposta durante um dia, para gastar menos créditos
 const UM_DIA = { next: { revalidate: 86400 } };
 
 export async function GET(pedido) {
@@ -21,9 +21,9 @@ export async function GET(pedido) {
     return Response.json({ erro: "Esse género não existe." }, { status: 400 });
   }
 
-  // depois 5 filmes desse género
+  // depois os 30 filmes mais populares desse género
   const resposta = await fetch(
-    `${API}/list-titles/?apiKey=${chave}&types=movie&genres=${encontrado.id}&sort_by=popularity_desc&limit=5`,
+    `${API}/list-titles/?apiKey=${chave}&types=movie&genres=${encontrado.id}&sort_by=popularity_desc&limit=30`,
     UM_DIA
   );
   if (!resposta.ok) {
@@ -31,9 +31,12 @@ export async function GET(pedido) {
   }
   const dados = await resposta.json();
 
+  // baralhamos a lista e ficamos só com 5
+  const sorteados = dados.titles.sort(() => Math.random() - 0.5).slice(0, 5);
+
   // a lista não traz o cartaz, por isso pedimos os detalhes de cada filme
   const filmes = await Promise.all(
-    dados.titles.map(async (filme) => {
+    sorteados.map(async (filme) => {
       const r = await fetch(`${API}/title/${filme.id}/details/?apiKey=${chave}`, UM_DIA);
       const detalhes = r.ok ? await r.json() : {};
 
